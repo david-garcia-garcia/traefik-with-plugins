@@ -32,6 +32,20 @@ function Invoke-TestRequest {
     } while ($retryCount -lt $MaxRetries)
 }
 
+# Value of a request header as the whoami backend received it; $null when absent.
+function Get-WhoamiHeader {
+    param(
+        [Parameter(Mandatory)]
+        [string]$Content,
+        [Parameter(Mandatory)]
+        [string]$Name
+    )
+
+    $match = [regex]::Match($Content, "(?im)^$([regex]::Escape($Name)):[ ]*([^\r\n]*)")
+    if ($match.Success) { return $match.Groups[1].Value }
+    return $null
+}
+
 function Get-TraefikContainerName {
     # Discover by service suffix so it works across different
     # docker-compose project names (local vs CI).

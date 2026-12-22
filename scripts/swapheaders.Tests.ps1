@@ -26,16 +26,42 @@ Describe "SwapHeaders Service" {
             $response.Headers["X-Other-Header"] | Should -Be "should-stay"
         }
 
-        It "Should expose the moved header as a request header in the access log" {
-            $null = Invoke-TestRequest -Uri "$script:BaseUrl/swapheaders"
+        It "Should not pass the moved header to the backend" {
+            $response = Invoke-TestRequest -Uri "$script:BaseUrl/swapheaders"
+            Get-WhoamiHeader -Content $response.Content -Name "X-App-Metrics" | Should -BeNullOrEmpty
+        }
+    }
+
+    Context "Access log" {
+        It "Should log only the moved header as a request header" {
+            # Unique query, so an entry from another test is never picked up
+            $path = "/swapheaders?id=$([guid]::NewGuid())"
+            $null = Invoke-TestRequest -Uri "$script:BaseUrl$path"
             $entry = $null
             for ($i = 0; $i -lt 10 -and -not $entry; $i++) {
                 Start-Sleep -Milliseconds 500
                 $entries = @(Get-TraefikAccessLogEntries -TraefikContainerName (Get-TraefikContainerName))
-                $entry = Get-LastAccessLogEntryForPath -Entries $entries -PathPrefix "/swapheaders"
+                $entry = Get-LastAccessLogEntryForPath -Entries $entries -PathPrefix $path
             }
             $entry | Should -Not -BeNullOrEmpty
             $entry."request_X-App-Metrics" | Should -Be "request-count:123"
+            $entry."request_X-Other-Header" | Should -BeNullOrEmpty
+        }
+    }
+
+    Context "Debug mode" {
+        It "Should keep matching headers in the response when the debug header matches" {
+            $response = Invoke-TestRequest -Uri "$script:BaseUrl/swapheaders/debug" -Headers @{ "X-Swap-Debug" = "on" }
+            $response.Headers["X-App-Metrics"] | Should -Be "request-count:123"
+        }
+
+        It "Should remove matching headers when the debug header is <case>" -ForEach @(
+            @{ case = "missing"; headers = @{} }
+            @{ case = "wrong"; headers = @{ "X-Swap-Debug" = "off" } }
+        ) {
+            $response = Invoke-TestRequest -Uri "$script:BaseUrl/swapheaders/debug" -Headers $headers
+            $response.Headers.Keys | Should -Not -Contain "X-App-Metrics"
+            $response.Headers["X-Other-Header"] | Should -Be "should-stay"
         }
     }
 

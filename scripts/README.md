@@ -12,8 +12,8 @@ Pester discovers `*.Tests.ps1` in this directory. Shared helpers live in `TestHe
 | `plain.Tests.ps1` | `/plain` (no middleware) |
 | `geoblock.Tests.ps1` | `/geoblock` |
 | `crowdsec.Tests.ps1` | `/crowdsec` |
-| `realip.Tests.ps1` | `/realip` |
-| `swapheaders.Tests.ps1` | `/swapheaders` |
+| `realip.Tests.ps1` | `/realip`, `/realip/depth`, `/realip/trusted`, `/realip/untrusted` |
+| `swapheaders.Tests.ps1` | `/swapheaders`, `/swapheaders/debug` |
 
 `./Test-Integration.ps1` runs the whole directory. To run one domain:
 

@@ -15,6 +15,7 @@ accessLog:
     headers:
       names:
         X-App-Metrics: keep
+        X-Other-Header: keep
 api:
   dashboard: true
   insecure: true
