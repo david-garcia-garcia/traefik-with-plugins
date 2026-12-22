@@ -30,6 +30,7 @@ Describe "CrowdSec Service" {
             $content = $response.Content | ConvertFrom-Json
             $crowdsecMiddleware = $content | Where-Object { $_.name -eq "crowdsec@docker" }
             $crowdsecMiddleware | Should -Not -BeNull
+            $crowdsecMiddleware.plugin.crowdsec | Should -Not -BeNull
         }
     }
 }

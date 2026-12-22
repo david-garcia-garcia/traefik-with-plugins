@@ -247,6 +247,66 @@ Describe "RealIP Depth Configuration Tests" {
     }
 }
 
+Describe "RealIP Multiple IPs and Depth" {
+    Context "Leftmost IP (/realip, depth -1)" {
+        It "Should pick the leftmost IP of X-Forwarded-For" {
+            $headers = @{ "X-Forwarded-For" = "203.0.113.1, 198.51.100.1, 192.0.2.1" }
+            $response = Invoke-TestRequest -Uri "$script:BaseUrl/realip" -Headers $headers
+            Get-WhoamiHeader -Content $response.Content -Name "X-Real-Ip" | Should -Be "203.0.113.1"
+        }
+
+        It "Should use the first configured header when several are present" {
+            $headers = @{ "X-Forwarded-For" = "203.0.113.1"; "CF-Connecting-IP" = "198.51.100.1" }
+            $response = Invoke-TestRequest -Uri "$script:BaseUrl/realip" -Headers $headers
+            Get-WhoamiHeader -Content $response.Content -Name "X-Real-Ip" | Should -Be "203.0.113.1"
+        }
+    }
+
+    Context "Second IP from the right and custom headerName (/realip/depth, depth 1)" {
+        It "Should pick the second IP from the right" {
+            $headers = @{ "X-Forwarded-For" = "203.0.113.1, 198.51.100.1, 192.0.2.1" }
+            $response = Invoke-TestRequest -Uri "$script:BaseUrl/realip/depth" -Headers $headers
+            Get-WhoamiHeader -Content $response.Content -Name "X-Client-Ip" | Should -Be "198.51.100.1"
+        }
+
+        It "Should fall back to the next header, rightmost IP, when depth is out of range" {
+            $headers = @{ "X-Forwarded-For" = "203.0.113.1"; "CF-Connecting-IP" = "198.51.100.1, 192.0.2.1" }
+            $response = Invoke-TestRequest -Uri "$script:BaseUrl/realip/depth" -Headers $headers
+            Get-WhoamiHeader -Content $response.Content -Name "X-Client-Ip" | Should -Be "192.0.2.1"
+        }
+
+        It "Should overwrite a spoofed target header" {
+            $headers = @{ "X-Client-IP" = "192.0.2.66"; "X-Forwarded-For" = "203.0.113.1, 198.51.100.1" }
+            $response = Invoke-TestRequest -Uri "$script:BaseUrl/realip/depth" -Headers $headers
+            Get-WhoamiHeader -Content $response.Content -Name "X-Client-Ip" | Should -Be "203.0.113.1"
+        }
+
+        It "Should empty a spoofed target header when no source header is present" {
+            $headers = @{ "X-Client-IP" = "192.0.2.66" }
+            $response = Invoke-TestRequest -Uri "$script:BaseUrl/realip/depth" -Headers $headers
+            Get-WhoamiHeader -Content $response.Content -Name "X-Client-Ip" | Should -BeExactly ""
+        }
+    }
+}
+
+Describe "RealIP Trusted Proxies" {
+    It "Should use the proxy headers of a trusted source" {
+        $headers = @{ "X-Forwarded-For" = "203.0.113.1" }
+        $response = Invoke-TestRequest -Uri "$script:BaseUrl/realip/trusted" -Headers $headers
+        Get-WhoamiHeader -Content $response.Content -Name "X-Is-Trusted" | Should -Be "yes"
+        Get-WhoamiHeader -Content $response.Content -Name "X-Real-Ip" | Should -Be "203.0.113.1"
+    }
+
+    It "Should ignore the proxy headers of an untrusted source and use its address" {
+        $headers = @{ "X-Forwarded-For" = "203.0.113.1"; "X-Is-Trusted" = "yes" }
+        $response = Invoke-TestRequest -Uri "$script:BaseUrl/realip/untrusted" -Headers $headers
+        Get-WhoamiHeader -Content $response.Content -Name "X-Is-Trusted" | Should -Be "no"
+        $realIp = Get-WhoamiHeader -Content $response.Content -Name "X-Real-Ip"
+        $realIp | Should -Not -Be "203.0.113.1"
+        { [System.Net.IPAddress]::Parse($realIp) } | Should -Not -Throw
+    }
+}
+
 Describe "RealIP Performance Tests" {
     Context "Response Times" {
         It "Should respond to /realip within reasonable time" {

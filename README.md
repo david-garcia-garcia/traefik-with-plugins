@@ -35,15 +35,13 @@ To ensure stability this project includes end to end testing of the resulting Tr
 ./Test-Benchmark.ps1 -Requests 300 -Concurrency 8
 ```
 
-Stacks: none (`/plain`), geo, geo+crowdsec, geo+crowdsec+modsec (Apache CRS), geo+crowdsec+modsec (nginx CRS, unix-socket drain). Each stack is measured compiled and interpreted. Sequential sample below (300 requests, times in ms):
+Stacks: none (`/plain`), geo, geo+crowdsec. Each stack is measured compiled and interpreted. Sequential sample below (300 requests, times in ms):
 
 | Stack | Compiled avg | p95 | rps | Yaegi avg | p95 | rps | Yaegi vs compiled |
 |---|---:|---:|---:|---:|---:|---:|---|
 | none | 0.71 | 0.91 | 1255 | — | — | — | same endpoint |
 | geo | 0.69 | 0.88 | 1298 | 0.79 | 1.06 | 1085 | 1.14× |
 | geo+crowdsec | 0.67 | 0.87 | 1334 | 0.94 | 1.18 | 982 | 1.40× |
-| geo+crowdsec+modsec (apache) | 1.40 | 1.78 | 671 | 1.94 | 2.51 | 491 | 1.39× |
-| geo+crowdsec+modsec (nginx) | 3.41 | 4.29 | 286 | 4.75 | 6.72 | 206 | 1.39× |
 
 ## Why Embedded Plugins?
 
@@ -73,16 +71,21 @@ Or use pre-built images from Docker Hub:
 
 | Plugin | Default Key | Repository |
 |--------|-------------|------------|
-| **ModSecurity** | `modsecurity` | [david-garcia-garcia/traefik-modsecurity](https://github.com/david-garcia-garcia/traefik-modsecurity) |
 | **RealIP** | `realip` | [david-garcia-garcia/traefik-realip](https://github.com/david-garcia-garcia/traefik-realip) |
 | **Geoblock** | `geoblock` | [david-garcia-garcia/traefik-geoblock](https://github.com/david-garcia-garcia/traefik-geoblock) |
-| **CrowdSec** | `crowdsec` | [maxlerebourg/crowdsec-bouncer-traefik-plugin](https://github.com/maxlerebourg/crowdsec-bouncer-traefik-plugin) |
-| **CrowdSec Fork** | `crowdsecfork` | [david-garcia-garcia/crowdsec-bouncer-traefik-plugin](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin) |
+| **CrowdSec** | `crowdsec` | [david-garcia-garcia/crowdsec-bouncer-traefik-plugin](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin) |
 | **Sablier** | `sablier` | [sablierapp/sablier](https://github.com/sablierapp/sablier) |
+| **SwapHeaders** | `swapheaders` | [david-garcia-garcia/traefik-swapheaders](https://github.com/david-garcia-garcia/traefik-swapheaders) |
 
 See the [releases](https://github.com/david-garcia-garcia/traefik-with-plugins/releases) section for details on what versions of the plugins and traefik are used.
 
 ## Configuration
+
+### Migrating from images with `crowdsecfork` or `modsecurity`
+
+- `crowdsec` is now [david-garcia-garcia/crowdsec-bouncer-traefik-plugin](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin). The upstream maxlerebourg plugin is no longer included, and its option names differ (for example, `crowdsecLapiKey` becomes `lapiKey`).
+- `crowdsecfork` no longer exists. Rename it to `crowdsec`, or set `TRAEFIK_EMBEDDED_CROWDSEC_KEY=crowdsecfork` to keep your labels unchanged.
+- `modsecurity` no longer exists. The CrowdSec plugin can query a ModSecurity CRS sidecar itself (`modsecEnabled`, `modsecUrl`), see [its documentation](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/master/docs/modsecurity.md).
 
 ### Basic Usage
 
@@ -91,13 +94,12 @@ Embedded plugins are used just like regular plugins in your Docker labels or sta
 ```yaml
 # Docker Compose labels example
 labels:
-  - "traefik.http.middlewares.my-waf.plugin.modsecurity.modSecurityUrl=http://waf:8080"
-  - "traefik.http.middlewares.my-crowdsec.plugin.crowdsec.enabled=true"
-  - "traefik.http.middlewares.my-crowdsecfork.plugin.crowdsecfork.bouncerEnabled=true"
-  - "traefik.http.middlewares.my-crowdsecfork.plugin.crowdsecfork.lapiEnabled=true"
+  - "traefik.http.middlewares.my-crowdsec.plugin.crowdsec.bouncerEnabled=true"
+  - "traefik.http.middlewares.my-crowdsec.plugin.crowdsec.lapiEnabled=true"
   - "traefik.http.middlewares.my-geoblock.plugin.geoblock.mode=enrichandblock"
   - "traefik.http.middlewares.my-geoblock.plugin.geoblock.defaultAllow=true"
   - "traefik.http.middlewares.my-realip.plugin.realip.enabled=true"
+  - "traefik.http.middlewares.my-swapheaders.plugin.swapheaders.responseHeaderToRequestRegex=^x-app-"
 ```
 
 ### Custom Plugin Keys (Environment Variable Remapping)
@@ -110,16 +112,11 @@ environment:
   # Use "cs" instead of "crowdsec" in your configurations
   - TRAEFIK_EMBEDDED_CROWDSEC_KEY=cs
   
-  # Use a custom key for the david-garcia-garcia CrowdSec fork
-  - TRAEFIK_EMBEDDED_CROWDSECFORK_KEY=csfork
-  
-  # Use "waf" instead of "modsecurity"
-  - TRAEFIK_EMBEDDED_MODSECURITY_KEY=waf
-  
   # Any plugin can be remapped
   - TRAEFIK_EMBEDDED_REALIP_KEY=real-ip
   - TRAEFIK_EMBEDDED_GEOBLOCK_KEY=geo
   - TRAEFIK_EMBEDDED_SABLIER_KEY=sablier-custom
+  - TRAEFIK_EMBEDDED_SWAPHEADERS_KEY=swap
 ```
 
 **Format**: `TRAEFIK_EMBEDDED_{PLUGINNAME}_KEY={custom-key}`
@@ -132,6 +129,6 @@ This allows you to migrate from existing Yaegi-based configurations without chan
 # With TRAEFIK_EMBEDDED_CROWDSEC_KEY=cs set
 labels:
   # You can now use "cs" instead of "crowdsec"
-  - "traefik.http.middlewares.my-cs.plugin.cs.enabled=true"
-  - "traefik.http.middlewares.my-cs.plugin.cs.crowdsecLapiKey=xxx"
+  - "traefik.http.middlewares.my-cs.plugin.cs.lapiEnabled=true"
+  - "traefik.http.middlewares.my-cs.plugin.cs.lapiKey=xxx"
 ```

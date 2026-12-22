@@ -1,4 +1,5 @@
-# Bench static config. Same as traefik.yml plus Yaegi copies of geoblock/modsecurity.
+# Bench static config. Same as traefik.yml plus Yaegi copies of geoblock/crowdsec
+# and without the access log, which would skew the timings.
 # Applied via compose.bench.yaml (--configFile). Keep shared keys in sync with traefik.yml.
 entryPoints:
   web:
@@ -17,18 +18,14 @@ providers:
     exposedByDefault: false
     # This socket is shared with other compose projects; only watch this stack.
     constraints: "Label(`com.docker.compose.project`, `traefik-with-plugins`)"
-# Keys must differ from the embedded registry (geoblock / modsecurity / crowdsecfork).
+# Keys must differ from the embedded registry (geoblock / crowdsec).
 experimental:
   localPlugins:
     geoblockyaegi:
       moduleName: github.com/david-garcia-garcia/traefik-geoblock
       settings:
         useUnsafe: true
-    modsecurityyaegi:
-      moduleName: github.com/david-garcia-garcia/traefik-modsecurity
-      settings:
-        useUnsafe: true
-    crowdsecforkyaegi:
+    crowdsecyaegi:
       moduleName: github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin
       settings:
         useUnsafe: true

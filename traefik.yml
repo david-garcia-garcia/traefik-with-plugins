@@ -7,6 +7,15 @@ entryPoints:
     address: ":443"
 log:
   level: "TRACE"
+# Read by scripts/swapheaders.Tests.ps1
+accessLog:
+  filePath: "/var/log/traefik/access.log"
+  format: json
+  fields:
+    headers:
+      names:
+        X-App-Metrics: keep
+        X-Other-Header: keep
 api:
   dashboard: true
   insecure: true

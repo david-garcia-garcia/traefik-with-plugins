@@ -72,11 +72,10 @@ describe('Traefik Dashboard Tests', () => {
       
       // Expected middlewares from our configuration
       const expectedMiddlewares = [
-        'waf@docker',           // ModSecurity
         'geoblock@docker',      // Geoblock
         'crowdsec@docker',      // CrowdSec
-        'crowdsecfork@docker',  // CrowdSec fork
-        'realip@docker'         // RealIP
+        'realip@docker',        // RealIP
+        'swapheaders@docker'    // SwapHeaders
       ]
       
       // Check that each middleware is present in the page
@@ -100,8 +99,8 @@ describe('Traefik Dashboard Tests', () => {
       
       // Try to click on one of our middlewares to see details
       cy.get('body').then(($body) => {
-        if ($body.text().includes('waf@docker')) {
-          cy.contains('waf@docker').first().click({ force: true })
+        if ($body.text().includes('geoblock@docker')) {
+          cy.contains('geoblock@docker').first().click({ force: true })
           cy.wait(500)
           
           // Should show some configuration details (not check specific content, just that it shows something)
@@ -118,11 +117,10 @@ describe('Traefik Dashboard Tests', () => {
       
       // Expected routers
       const expectedRouters = [
-        'modsecurity-router@docker',
         'geoblock-router@docker',
         'crowdsec-router@docker',
-        'crowdsecfork-router@docker',
         'realip-router@docker',
+        'swapheaders-router@docker',
         'plain-router@docker'
       ]
       
@@ -140,11 +138,10 @@ describe('Traefik Dashboard Tests', () => {
       
       // Expected services
       const expectedServices = [
-        'modsecurity-service@docker',
         'geoblock-service@docker',
         'crowdsec-service@docker',
-        'crowdsecfork-service@docker',
         'realip-service@docker',
+        'swapheaders-service@docker',
         'plain-service@docker'
       ]
       

@@ -5,16 +5,14 @@
     Benchmarks compiled (embedded) vs Yaegi (interpreted) middleware stacks.
 
 .DESCRIPTION
-    Hits the running app with a shared HttpClient. Five stacks, each measured
+    Hits the running app with a shared HttpClient. Three stacks, each measured
     with compiled middlewares and with Yaegi middlewares:
 
       none                              /plain
       geo                               /bench/geo vs /bench/geo-yaegi
       geo+crowdsec                      /bench/geo-crowdsec vs /bench/geo-crowdsec-yaegi
-      geo+crowdsec+modsec (apache)      /bench/geo-crowdsec-modsec vs ...-yaegi
-      geo+crowdsec+modsec (nginx)       /bench/geo-crowdsec-modsec-nginx vs ...-nginx-yaegi
 
-    CrowdSec fork uses stream mode with fail-open settings and DISTINCT LAPI
+    CrowdSec uses stream mode with fail-open settings and DISTINCT LAPI
     keys (stream cursor is unique per key + bouncer IP):
       compiled: lapi-key-bench-compiled
       Yaegi:    lapi-key-bench-yaegi
@@ -82,21 +80,6 @@ $Stacks = @(
         CompiledPath  = "/bench/geo-crowdsec"
         YaegiPath     = "/bench/geo-crowdsec-yaegi"
         SameEndpoint  = $false
-        YaegiWait     = $true
-    }
-    @{
-        Name          = "geo+crowdsec+modsec (apache)"
-        CompiledPath  = "/bench/geo-crowdsec-modsec"
-        YaegiPath     = "/bench/geo-crowdsec-modsec-yaegi"
-        SameEndpoint  = $false
-        YaegiWait     = $true
-    }
-    @{
-        Name          = "geo+crowdsec+modsec (nginx)"
-        CompiledPath  = "/bench/geo-crowdsec-modsec-nginx"
-        YaegiPath     = "/bench/geo-crowdsec-modsec-nginx-yaegi"
-        SameEndpoint  = $false
-        CompiledWait  = 90
         YaegiWait     = $true
     }
 )
@@ -323,7 +306,7 @@ try {
     Write-Host "compiled vs Yaegi middleware stacks" -ForegroundColor Cyan
     Write-Host "===================================" -ForegroundColor Cyan
     Write-Host "Requests=$Requests  Warmup=$WarmupRequests  Concurrency=$Concurrency" -ForegroundColor Gray
-    Write-Host "Stacks: none | geo | geo+crowdsec | geo+crowdsec+modsec (apache|nginx)" -ForegroundColor Gray
+    Write-Host "Stacks: none | geo | geo+crowdsec" -ForegroundColor Gray
     Write-Host "LAPI keys: compiled=lapi-key-bench-compiled  yaegi=lapi-key-bench-yaegi" -ForegroundColor Gray
     Write-Host ""
 
@@ -339,8 +322,7 @@ try {
     $concurrent = [ordered]@{}
     try {
         foreach ($stack in $Stacks) {
-            $compiledWait = if ($stack.CompiledWait) { $stack.CompiledWait } else { 60 }
-            Wait-ForBenchEndpoint -Client $client -Uri ($BaseUrl + $stack.CompiledPath) -Name "$($stack.Name) compiled" -TimeoutSeconds $compiledWait
+            Wait-ForBenchEndpoint -Client $client -Uri ($BaseUrl + $stack.CompiledPath) -Name "$($stack.Name) compiled" -TimeoutSeconds 60
             if (-not $stack.SameEndpoint) {
                 $waitSeconds = if ($stack.YaegiWait) { 180 } else { 60 }
                 Wait-ForBenchEndpoint -Client $client -Uri ($BaseUrl + $stack.YaegiPath) -Name "$($stack.Name) Yaegi" -TimeoutSeconds $waitSeconds

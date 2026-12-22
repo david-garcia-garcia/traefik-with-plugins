@@ -198,10 +198,9 @@ try {
         $servicesReady = @(
             (Test-ServiceHealth -Url "http://localhost:8080/api/rawdata" -ServiceName "Traefik API"),
             (Test-ServiceHealth -Url "http://localhost:8000/plain" -ServiceName "Plain whoami service"),
-            (Test-ServiceHealth -Url "http://localhost:8000/modsecurity" -ServiceName "ModSecurity whoami service"),
             (Test-ServiceHealth -Url "http://localhost:8000/geoblock" -ServiceName "Geoblock whoami service"),
             (Test-ServiceHealth -Url "http://localhost:8000/crowdsec" -ServiceName "CrowdSec whoami service"),
-            (Test-ServiceHealth -Url "http://localhost:8000/crowdsecfork" -ServiceName "CrowdSec fork whoami service")
+            (Test-ServiceHealth -Url "http://localhost:8000/swapheaders" -ServiceName "SwapHeaders whoami service")
         )
         
         if ($servicesReady -contains $false) {

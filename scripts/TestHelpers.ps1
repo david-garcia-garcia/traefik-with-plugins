@@ -1,4 +1,4 @@
-# PowerShell Test Helper Functions for Traefik ModSecurity Plugin
+# PowerShell Test Helper Functions for Traefik with Plugins
 # These functions can be reused across multiple test files
 
 # Test configuration constants
@@ -32,6 +32,20 @@ function Invoke-TestRequest {
     } while ($retryCount -lt $MaxRetries)
 }
 
+# Value of a request header as the whoami backend received it; $null when absent.
+function Get-WhoamiHeader {
+    param(
+        [Parameter(Mandatory)]
+        [string]$Content,
+        [Parameter(Mandatory)]
+        [string]$Name
+    )
+
+    $match = [regex]::Match($Content, "(?im)^$([regex]::Escape($Name)):[ ]*([^\r\n]*)")
+    if ($match.Success) { return $match.Groups[1].Value }
+    return $null
+}
+
 function Get-TraefikContainerName {
     # Discover by service suffix so it works across different
     # docker-compose project names (local vs CI).
@@ -40,42 +54,6 @@ function Get-TraefikContainerName {
         throw "Traefik container not found (searched for '*-traefik-1'; optionally set TRAEFIK_CONTAINER_NAME env var)"
     }
     return $name
-}
-
-function Get-WafContainerName {
-    # Discover by service suffix so it works across different
-    # docker-compose project names (local vs CI).
-    $name = docker ps --format "{{.Names}}" | Where-Object { $_ -like "*-waf-1" } | Select-Object -First 1
-    if (-not $name) {
-        throw "WAF container not found (searched for '*-waf-1'; optionally set WAF_CONTAINER_NAME env var)"
-    }
-    return $name
-}
-
-function Wait-ForWafHealthy {
-    param(
-        [Parameter(Mandatory)]
-        [string]$ContainerName,
-        [int]$TimeoutSeconds = 90,
-        [int]$PollSeconds = 3
-    )
-
-    Write-Host "Waiting for WAF container '$ContainerName' health..." -ForegroundColor Cyan
-    $elapsed = 0
-    $health = $null
-
-    do {
-        $health = docker inspect --format "{{.State.Health.Status}}" $ContainerName 2>$null
-        if ($health -eq "healthy") {
-            Write-Host "✅ WAF container is healthy" -ForegroundColor Green
-            return $true
-        }
-
-        Start-Sleep -Seconds $PollSeconds
-        $elapsed += $PollSeconds
-    } while ($elapsed -lt $TimeoutSeconds)
-
-    throw "WAF container '$ContainerName' did not become healthy within ${TimeoutSeconds}s (status='$health')"
 }
 
 <#
@@ -257,28 +235,6 @@ function Get-TraefikAccessLogEntries {
     return $entries
 }
 
-function New-RequestBodyOfSizeBytes {
-    param(
-        [Parameter(Mandatory)]
-        [int]$TargetSizeBytes,
-        [string]$Prefix = "data="
-    )
-
-    if ($TargetSizeBytes -le 0) {
-        throw "TargetSizeBytes must be positive, got $TargetSizeBytes."
-    }
-
-    $encoding = [System.Text.Encoding]::UTF8
-    $prefixLength = $encoding.GetByteCount($Prefix)
-
-    if ($TargetSizeBytes -lt $prefixLength) {
-        throw "TargetSizeBytes ($TargetSizeBytes) is smaller than prefix byte length ($prefixLength)."
-    }
-
-    $payloadLength = $TargetSizeBytes - $prefixLength
-    return $Prefix + ("a" * $payloadLength)
-}
-
 function Get-LastAccessLogEntryForPath {
     param(
         [Parameter(Mandatory)]
@@ -293,88 +249,6 @@ function Get-LastAccessLogEntryForPath {
     }
 
     return $matches[-1]
-}
-
-<#
-.SYNOPSIS
-    Tests if a request is blocked by WAF
-
-.DESCRIPTION
-    Attempts a potentially malicious request and verifies it gets blocked
-    with an appropriate HTTP error status
-
-.PARAMETER Url
-    The URL to test (should include malicious payload)
-
-.PARAMETER ExpectedMinStatus
-    Minimum expected HTTP status code for blocked requests (default: 400)
-#>
-function Test-WafBlocking {
-    param(
-        [Parameter(Mandatory)]
-        [string]$Url,
-        [int]$ExpectedMinStatus = 400
-    )
-
-    # Invoke-SafeWebRequest is configured to skip HTTP error checks, so it will return
-    # a response object even for 4xx/5xx statuses. We can assert directly on the status code.
-    $response = Invoke-SafeWebRequest -Uri $Url
-    $statusCode = [int]$response.StatusCode
-
-    $statusCode | Should -BeGreaterOrEqual $ExpectedMinStatus -Because "Malicious requests should be blocked by WAF"
-    Write-Host "✅ WAF blocked request with status: $statusCode" -ForegroundColor Green
-    return $statusCode
-}
-
-<#
-.SYNOPSIS
-    Tests multiple malicious patterns to ensure they're blocked
-
-.PARAMETER BaseUrl
-    Base URL for the protected endpoint
-
-.PARAMETER Patterns
-    Array of malicious query string patterns to test
-#>
-function Test-MaliciousPatterns {
-    param(
-        [Parameter(Mandatory)]
-        [string]$BaseUrl,
-        [Parameter(Mandatory)]
-        [array]$Patterns
-    )
-    
-    foreach ($pattern in $Patterns) {
-        $testUrl = "$BaseUrl$pattern"
-        Test-WafBlocking -Url $testUrl
-        Write-Host "✅ Pattern blocked: $pattern" -ForegroundColor Green
-    }
-}
-
-<#
-.SYNOPSIS
-    Tests multiple patterns to ensure they're allowed through
-
-.PARAMETER BaseUrl
-    Base URL for the bypass endpoint
-
-.PARAMETER Patterns
-    Array of query string patterns that should be allowed
-#>
-function Test-BypassPatterns {
-    param(
-        [Parameter(Mandatory)]
-        [string]$BaseUrl,
-        [Parameter(Mandatory)]
-        [array]$Patterns
-    )
-    
-    foreach ($pattern in $Patterns) {
-        $bypassUrl = "$BaseUrl$pattern"
-        $response = Invoke-SafeWebRequest -Uri $bypassUrl
-        $response.StatusCode | Should -Be 200
-        Write-Host "✅ Bypass allowed: $pattern" -ForegroundColor Green
-    }
 }
 
 <#

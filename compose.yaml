@@ -10,18 +10,16 @@ services:
       args:
         - TRAEFIK_REPO=${TRAEFIK_REPO}
         - TRAEFIK_VERSION=${TRAEFIK_VERSION}
-        - PLUGIN_MODSECURITY_REPO=${PLUGIN_MODSECURITY_REPO}
-        - PLUGIN_MODSECURITY_VERSION=${PLUGIN_MODSECURITY_VERSION}
         - PLUGIN_REALIP_REPO=${PLUGIN_REALIP_REPO}
         - PLUGIN_REALIP_VERSION=${PLUGIN_REALIP_VERSION}
         - PLUGIN_GEOBLOCK_REPO=${PLUGIN_GEOBLOCK_REPO}
         - PLUGIN_GEOBLOCK_VERSION=${PLUGIN_GEOBLOCK_VERSION}
         - PLUGIN_CROWDSEC_REPO=${PLUGIN_CROWDSEC_REPO}
         - PLUGIN_CROWDSEC_VERSION=${PLUGIN_CROWDSEC_VERSION}
-        - PLUGIN_CROWDSECFORK_REPO=${PLUGIN_CROWDSECFORK_REPO}
-        - PLUGIN_CROWDSECFORK_VERSION=${PLUGIN_CROWDSECFORK_VERSION}
         - PLUGIN_SABLIER_REPO=${PLUGIN_SABLIER_REPO}
         - PLUGIN_SABLIER_VERSION=${PLUGIN_SABLIER_VERSION}
+        - PLUGIN_SWAPHEADERS_REPO=${PLUGIN_SWAPHEADERS_REPO}
+        - PLUGIN_SWAPHEADERS_VERSION=${PLUGIN_SWAPHEADERS_VERSION}
     volumes:
       # Mount traefik config to the container's /etc/traefik/traefik.yml
       - ./traefik.yml:/etc/traefik/traefik.yml
@@ -32,13 +30,10 @@ services:
       - 8000:80
       - 8443:443
       - 8080:8080
-    depends_on:
-      - waf
     environment:
       - IMAGE_NAME=traefik-with-plugins:latest
       # Plugin key remapping - allows using custom names in configurations
       # - TRAEFIK_EMBEDDED_CROWDSEC_KEY=cs
-      # - TRAEFIK_EMBEDDED_CROWDSECFORK_KEY=csfork
 
   # Service 1: Plain whoami without any middleware
   whoami-plain:
@@ -51,22 +46,7 @@ services:
       - "traefik.http.routers.plain-router.entrypoints=web"
       - "traefik.http.services.plain-service.loadbalancer.server.port=80"
 
-  # Service 2: Whoami with ModSecurity middleware
-  whoami-modsecurity:
-    image: traefik/whoami
-    container_name: "whoami-modsecurity"
-    restart: unless-stopped
-    labels:
-      - "traefik.enable=true"
-      - "traefik.http.routers.modsecurity-router.rule=Path(`/modsecurity`)"
-      - "traefik.http.routers.modsecurity-router.entrypoints=web"
-      - "traefik.http.routers.modsecurity-router.middlewares=waf@docker"
-      - "traefik.http.services.modsecurity-service.loadbalancer.server.port=80"
-      - "traefik.http.middlewares.waf.plugin.modsecurity.modSecurityUrl=http://waf:8080"
-      - "traefik.http.middlewares.waf.plugin.modsecurity.maxBodySizeBytesForPool=1024"
-      - "traefik.http.middlewares.waf.plugin.modsecurity.maxBodySizeBytes=5120"
-
-  # Service 3: Whoami with Geoblock middleware
+  # Service 2: Whoami with Geoblock middleware
   whoami-geoblock:
     image: traefik/whoami
     container_name: "whoami-geoblock"
@@ -94,7 +74,7 @@ services:
       - "traefik.http.middlewares.geoblock.plugin.geoblock.requestHeaderEnrich.X-Geo-Isp=isp"
       - "traefik.http.middlewares.geoblock.plugin.geoblock.requestHeaderEnrich.X-Geo-Domain=domain"
       - "traefik.http.middlewares.geoblock.plugin.geoblock.logStatusDetailHeader=X-Geoblock-Decision"
-  # Service 4: Whoami with CrowdSec middleware
+  # Service 3: Whoami with CrowdSec middleware
   whoami-crowdsec:
     image: traefik/whoami
     container_name: "whoami-crowdsec"
@@ -105,41 +85,20 @@ services:
       - "traefik.http.routers.crowdsec-router.entrypoints=web"
       - "traefik.http.routers.crowdsec-router.middlewares=crowdsec@docker"
       - "traefik.http.services.crowdsec-service.loadbalancer.server.port=80"
-      - "traefik.http.middlewares.crowdsec.plugin.crowdsec.enabled=true"
-      - "traefik.http.middlewares.crowdsec.plugin.crowdsec.crowdsecLapiKey=test-api-key-123"
-      - "traefik.http.middlewares.crowdsec.plugin.crowdsec.crowdsecAppsecEnabled=false"
-      - "traefik.http.middlewares.crowdsec.plugin.crowdsec.forwardedHeadersTrustedIps=172.21.0.5"
-      - "traefik.http.middlewares.crowdsec.plugin.crowdsec.crowdsecMode=stream"
-      - "traefik.http.middlewares.crowdsec.plugin.crowdsec.updateMaxFailure=-1"
+      - "traefik.http.middlewares.crowdsec.plugin.crowdsec.bouncerEnabled=true"
+      - "traefik.http.middlewares.crowdsec.plugin.crowdsec.lapiEnabled=true"
+      - "traefik.http.middlewares.crowdsec.plugin.crowdsec.lapiKey=lapi-key-compiled-crowdsec"
+      - "traefik.http.middlewares.crowdsec.plugin.crowdsec.appsecEnabled=false"
+      - "traefik.http.middlewares.crowdsec.plugin.crowdsec.bouncerForwardedHeadersTrustedIps=172.21.0.5"
+      - "traefik.http.middlewares.crowdsec.plugin.crowdsec.lapiMode=stream"
+      - "traefik.http.middlewares.crowdsec.plugin.crowdsec.lapiUpdateMaxFailure=-1"
+      - "traefik.http.middlewares.crowdsec.plugin.crowdsec.bouncerLapiFailureAction=passthrough"
+      - "traefik.http.middlewares.crowdsec.plugin.crowdsec.lapiMetricsUpdateIntervalSeconds=0"
       - "traefik.http.middlewares.crowdsec.plugin.crowdsec.logLevel=DEBUG"
-      - "traefik.http.middlewares.crowdsec.plugin.crowdsec.captchaHtmlFilePath=/plugins-local/src/github.com/maxlerebourg/crowdsec-bouncer-traefik-plugin/captcha.html"
-      - "traefik.http.middlewares.crowdsec.plugin.crowdsec.banHtmlFilePath=/plugins-local/src/github.com/maxlerebourg/crowdsec-bouncer-traefik-plugin/ban.html"
+      - "traefik.http.middlewares.crowdsec.plugin.crowdsec.captchaFilePath=/plugins-local/src/github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/captcha.html"
+      - "traefik.http.middlewares.crowdsec.plugin.crowdsec.bouncerBanFilePath=/plugins-local/src/github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/ban.html"
 
-  # Service 5: Whoami with CrowdSec fork middleware (david-garcia-garcia)
-  whoami-crowdsecfork:
-    image: traefik/whoami
-    container_name: "whoami-crowdsecfork"
-    restart: unless-stopped
-    labels:
-      - "traefik.enable=true"
-      - "traefik.http.routers.crowdsecfork-router.rule=Path(`/crowdsecfork`)"
-      - "traefik.http.routers.crowdsecfork-router.entrypoints=web"
-      - "traefik.http.routers.crowdsecfork-router.middlewares=crowdsecfork@docker"
-      - "traefik.http.services.crowdsecfork-service.loadbalancer.server.port=80"
-      - "traefik.http.middlewares.crowdsecfork.plugin.crowdsecfork.bouncerEnabled=true"
-      - "traefik.http.middlewares.crowdsecfork.plugin.crowdsecfork.lapiEnabled=true"
-      - "traefik.http.middlewares.crowdsecfork.plugin.crowdsecfork.lapiKey=lapi-key-compiled-crowdsecfork"
-      - "traefik.http.middlewares.crowdsecfork.plugin.crowdsecfork.appsecEnabled=false"
-      - "traefik.http.middlewares.crowdsecfork.plugin.crowdsecfork.bouncerForwardedHeadersTrustedIps=172.21.0.5"
-      - "traefik.http.middlewares.crowdsecfork.plugin.crowdsecfork.lapiMode=stream"
-      - "traefik.http.middlewares.crowdsecfork.plugin.crowdsecfork.lapiUpdateMaxFailure=-1"
-      - "traefik.http.middlewares.crowdsecfork.plugin.crowdsecfork.bouncerLapiFailureAction=passthrough"
-      - "traefik.http.middlewares.crowdsecfork.plugin.crowdsecfork.lapiMetricsUpdateIntervalSeconds=0"
-      - "traefik.http.middlewares.crowdsecfork.plugin.crowdsecfork.logLevel=DEBUG"
-      - "traefik.http.middlewares.crowdsecfork.plugin.crowdsecfork.captchaFilePath=/plugins-local/src/github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/captcha.html"
-      - "traefik.http.middlewares.crowdsecfork.plugin.crowdsecfork.bouncerBanFilePath=/plugins-local/src/github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/ban.html"
-
-  # Service 6: Whoami with RealIP middleware
+  # Service 4: Whoami with RealIP middleware
   whoami-realip:
     image: traefik/whoami
     container_name: "whoami-realip"
@@ -159,8 +118,42 @@ services:
       - "traefik.http.middlewares.realip.plugin.realip.processHeaders[2].headerName=clientAddress"
       - "traefik.http.middlewares.realip.plugin.realip.processHeaders[2].depth=-1"
       - "traefik.http.middlewares.realip.plugin.realip.forceOverwrite=true"
+      # /realip/depth: second IP from the right, written to a custom header
+      - "traefik.http.routers.realip-depth-router.rule=Path(`/realip/depth`)"
+      - "traefik.http.routers.realip-depth-router.entrypoints=web"
+      - "traefik.http.routers.realip-depth-router.middlewares=realip-depth@docker"
+      - "traefik.http.routers.realip-depth-router.service=realip-service"
+      - "traefik.http.middlewares.realip-depth.plugin.realip.headerName=X-Client-IP"
+      - "traefik.http.middlewares.realip-depth.plugin.realip.processHeaders[0].headerName=X-Forwarded-For"
+      - "traefik.http.middlewares.realip-depth.plugin.realip.processHeaders[0].depth=1"
+      - "traefik.http.middlewares.realip-depth.plugin.realip.processHeaders[1].headerName=CF-Connecting-IP"
+      - "traefik.http.middlewares.realip-depth.plugin.realip.processHeaders[1].depth=0"
+      # /realip/trusted: the test client is a trusted proxy (private ranges)
+      - "traefik.http.routers.realip-trusted-router.rule=Path(`/realip/trusted`)"
+      - "traefik.http.routers.realip-trusted-router.entrypoints=web"
+      - "traefik.http.routers.realip-trusted-router.middlewares=realip-trusted@docker"
+      - "traefik.http.routers.realip-trusted-router.service=realip-service"
+      - "traefik.http.middlewares.realip-trusted.plugin.realip.trustAll=false"
+      - "traefik.http.middlewares.realip-trusted.plugin.realip.trustedIPs=10.0.0.0/8,172.16.0.0/12,192.168.0.0/16"
+      - "traefik.http.middlewares.realip-trusted.plugin.realip.trustedHeader=X-Is-Trusted"
+      - "traefik.http.middlewares.realip-trusted.plugin.realip.processHeaders[0].headerName=X-Forwarded-For"
+      - "traefik.http.middlewares.realip-trusted.plugin.realip.processHeaders[0].depth=-1"
+      - "traefik.http.middlewares.realip-trusted.plugin.realip.processHeaders[1].headerName=clientAddress"
+      - "traefik.http.middlewares.realip-trusted.plugin.realip.processHeaders[1].depth=-1"
+      # /realip/untrusted: the test client is not in trustedIPs
+      - "traefik.http.routers.realip-untrusted-router.rule=Path(`/realip/untrusted`)"
+      - "traefik.http.routers.realip-untrusted-router.entrypoints=web"
+      - "traefik.http.routers.realip-untrusted-router.middlewares=realip-untrusted@docker"
+      - "traefik.http.routers.realip-untrusted-router.service=realip-service"
+      - "traefik.http.middlewares.realip-untrusted.plugin.realip.trustAll=false"
+      - "traefik.http.middlewares.realip-untrusted.plugin.realip.trustedIPs=203.0.113.0/24"
+      - "traefik.http.middlewares.realip-untrusted.plugin.realip.trustedHeader=X-Is-Trusted"
+      - "traefik.http.middlewares.realip-untrusted.plugin.realip.processHeaders[0].headerName=X-Forwarded-For"
+      - "traefik.http.middlewares.realip-untrusted.plugin.realip.processHeaders[0].depth=-1"
+      - "traefik.http.middlewares.realip-untrusted.plugin.realip.processHeaders[1].headerName=clientAddress"
+      - "traefik.http.middlewares.realip-untrusted.plugin.realip.processHeaders[1].depth=-1"
 
-  # Service 7: Whoami with TLS (self-signed certificate for testing)
+  # Service 5: Whoami with TLS (self-signed certificate for testing)
   whoami-tls:
     image: traefik/whoami
     container_name: "whoami-tls"
@@ -172,32 +165,30 @@ services:
       - "traefik.http.routers.tls-router.tls=true"
       - "traefik.http.services.tls-service.loadbalancer.server.port=80"
 
-  # Inspect-only CRS sidecar (no dummy origin). After request phases Apache
-  # short-circuits with HTTP 200 via the drain overlay. See
-  # david-garcia-garcia/traefik-modsecurity docker-compose.yml.
-  #
-  # Block log (parse `ModSecurity: Access denied` + `[id "949110"]` + `unique_id`):
-  #   ErrorLog ${ERRORLOG} = /proc/self/fd/2  →  docker logs waf
-  # JSON audit (RelevantOnly): /var/log/modsec_audit.log
-  waf:
-    image: owasp/modsecurity-crs:4.3.0-apache-alpine-202406090906
-    container_name: "waf"
+  # Service 6: Whoami with SwapHeaders middleware.
+  # swapheaders-source stands in for an app that sets response headers;
+  # swapheaders wraps it (listed first = outermost) and moves the matching ones.
+  whoami-swapheaders:
+    image: traefik/whoami
+    container_name: "whoami-swapheaders"
     restart: unless-stopped
-    environment:
-      - PARANOIA=1
-      - ANOMALY_INBOUND=10
-      - ANOMALY_OUTBOUND=5
-      - REPORTING_LEVEL=2
-      - MODSEC_AUDIT_LOG_FORMAT=JSON
-      - MODSEC_AUDIT_LOG=/var/log/modsec_audit.log
-      - MODSEC_AUDIT_ENGINE=RelevantOnly
-      - MODSEC_RULE_ENGINE=On
-      - REMOTEIP_HEADER=X-Real-IP
-      - "REMOTEIP_INT_PROXY=10.0.0.0/8 172.16.0.0/12 192.168.0.0/16"
-    volumes:
-      - ./crs-apache/httpd-vhosts.drain.conf:/usr/local/apache2/conf/extra/httpd-vhosts.conf:ro
     labels:
-      - "traefik.enable=false"
+      - "traefik.enable=true"
+      - "traefik.http.routers.swapheaders-router.rule=Path(`/swapheaders`)"
+      - "traefik.http.routers.swapheaders-router.entrypoints=web"
+      - "traefik.http.routers.swapheaders-router.middlewares=swapheaders@docker,swapheaders-source@docker"
+      - "traefik.http.services.swapheaders-service.loadbalancer.server.port=80"
+      - "traefik.http.middlewares.swapheaders.plugin.swapheaders.responseHeaderToRequestRegex=^x-app-"
+      # /swapheaders/debug: X-Swap-Debug: on keeps the matching headers in the response
+      - "traefik.http.routers.swapheaders-debug-router.rule=Path(`/swapheaders/debug`)"
+      - "traefik.http.routers.swapheaders-debug-router.entrypoints=web"
+      - "traefik.http.routers.swapheaders-debug-router.middlewares=swapheaders-debug@docker,swapheaders-source@docker"
+      - "traefik.http.routers.swapheaders-debug-router.service=swapheaders-service"
+      - "traefik.http.middlewares.swapheaders-debug.plugin.swapheaders.responseHeaderToRequestRegex=^x-app-"
+      - "traefik.http.middlewares.swapheaders-debug.plugin.swapheaders.debugRequestHeader=X-Swap-Debug"
+      - "traefik.http.middlewares.swapheaders-debug.plugin.swapheaders.debugRequestHeaderValue=on"
+      - "traefik.http.middlewares.swapheaders-source.headers.customresponseheaders.X-App-Metrics=request-count:123"
+      - "traefik.http.middlewares.swapheaders-source.headers.customresponseheaders.X-Other-Header=should-stay"
 
 volumes:
   logs:

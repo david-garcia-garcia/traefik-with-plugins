@@ -11,13 +11,11 @@ import (
 	"github.com/rs/zerolog/log"
 
 	// Import our embedded plugins
-	csbouncer "github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin"
-	csbouncerconfig "github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/configuration"
+	bouncer "github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin"
+	bouncerconfig "github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/configuration"
 	geoblock "github.com/david-garcia-garcia/traefik-geoblock"
-	modsecurity "github.com/david-garcia-garcia/traefik-modsecurity"
 	realip "github.com/david-garcia-garcia/traefik-realip"
-	bouncer "github.com/maxlerebourg/crowdsec-bouncer-traefik-plugin"
-	bouncerconfig "github.com/maxlerebourg/crowdsec-bouncer-traefik-plugin/pkg/configuration"
+	swapheaders "github.com/david-garcia-garcia/traefik-swapheaders"
 	sablier "github.com/sablierapp/sablier/plugins/traefik"
 )
 
@@ -29,28 +27,10 @@ type embeddedPluginDescriptor struct {
 
 // basePluginRegistry is the internal registry with default plugin names
 var basePluginRegistry = map[string]embeddedPluginDescriptor{
-	"modsecurity": {
-		createConfig: func() interface{} { return modsecurity.CreateConfig() },
-		callNew: func(ctx context.Context, next http.Handler, config interface{}, name string) (http.Handler, error) {
-			return modsecurity.New(ctx, next, config.(*modsecurity.Config), name)
-		},
-	},
 	"realip": {
 		createConfig: func() interface{} { return realip.CreateConfig() },
 		callNew: func(ctx context.Context, next http.Handler, config interface{}, name string) (http.Handler, error) {
 			return realip.New(ctx, next, config.(*realip.Config), name)
-		},
-	},
-	"crowdsec": {
-		createConfig: func() interface{} {
-			// Check if bouncer has CreateConfig, otherwise use configuration.New()
-			if cfg := bouncer.CreateConfig(); cfg != nil {
-				return cfg
-			}
-			return bouncerconfig.New()
-		},
-		callNew: func(ctx context.Context, next http.Handler, config interface{}, name string) (http.Handler, error) {
-			return bouncer.New(ctx, next, config.(*bouncerconfig.Config), name)
 		},
 	},
 	"geoblock": {
@@ -65,22 +45,27 @@ var basePluginRegistry = map[string]embeddedPluginDescriptor{
 			return sablier.New(ctx, next, config.(*sablier.Config), name)
 		},
 	},
-	"crowdsecfork": {
-		createConfig: func() interface{} { return csbouncer.CreateConfig() },
+	"crowdsec": {
+		createConfig: func() interface{} { return bouncer.CreateConfig() },
 		callNew: func(ctx context.Context, next http.Handler, config interface{}, name string) (http.Handler, error) {
-			return csbouncer.New(ctx, next, config.(*csbouncerconfig.Config), name)
+			return bouncer.New(ctx, next, config.(*bouncerconfig.Config), name)
+		},
+	},
+	"swapheaders": {
+		createConfig: func() interface{} { return swapheaders.CreateConfig() },
+		callNew: func(ctx context.Context, next http.Handler, config interface{}, name string) (http.Handler, error) {
+			return swapheaders.New(ctx, next, config.(*swapheaders.Config), name)
 		},
 	},
 }
 
 // EmbeddedPluginRegistry is the public registry that includes remapped plugin names
 // Remapping is controlled via environment variables:
-// - TRAEFIK_EMBEDDED_MODSECURITY_KEY="customname" -> allows plugin.customname instead of plugin.modsecurity
 // - TRAEFIK_EMBEDDED_REALIP_KEY="customname" -> allows plugin.customname instead of plugin.realip
 // - TRAEFIK_EMBEDDED_CROWDSEC_KEY="cs" -> allows plugin.cs instead of plugin.crowdsec
-// - TRAEFIK_EMBEDDED_CROWDSECFORK_KEY="customname" -> allows plugin.customname instead of plugin.crowdsecfork
 // - TRAEFIK_EMBEDDED_GEOBLOCK_KEY="customname" -> allows plugin.customname instead of plugin.geoblock
 // - TRAEFIK_EMBEDDED_SABLIER_KEY="customname" -> allows plugin.customname instead of plugin.sablier
+// - TRAEFIK_EMBEDDED_SWAPHEADERS_KEY="customname" -> allows plugin.customname instead of plugin.swapheaders
 var EmbeddedPluginRegistry = buildPluginRegistry()
 
 func buildPluginRegistry() map[string]embeddedPluginDescriptor {
