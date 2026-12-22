@@ -98,7 +98,9 @@ labels:
   - "traefik.http.middlewares.my-crowdsec.plugin.crowdsec.lapiEnabled=true"
   - "traefik.http.middlewares.my-geoblock.plugin.geoblock.mode=enrichandblock"
   - "traefik.http.middlewares.my-geoblock.plugin.geoblock.defaultAllow=true"
-  - "traefik.http.middlewares.my-realip.plugin.realip.enabled=true"
+  - "traefik.http.middlewares.my-realip.plugin.realip.sources[0].name=cdn"
+  - "traefik.http.middlewares.my-realip.plugin.realip.sources[0].trustedIPs=198.51.100.0/24"
+  - "traefik.http.middlewares.my-realip.plugin.realip.sources[0].headers=CF-Connecting-IP"
   - "traefik.http.middlewares.my-swapheaders.plugin.swapheaders.responseHeaderToRequestRegex=^x-app-"
 ```
 
