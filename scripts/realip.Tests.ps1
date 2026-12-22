@@ -69,7 +69,7 @@ Describe "RealIP Service" {
             $response.Content | Should -Match "X-Real-Ip.*203\.0\.113\.1"
         }
 
-        It "Should work without proxy headers (fallback to clientAddress)" {
+        It "Should work without proxy headers (fallback to the connection address)" {
             $response = Invoke-TestRequest -Uri "$script:BaseUrl/realip"
             $response.StatusCode | Should -Be 200
             $response.Content | Should -Match "Hostname:"
@@ -108,14 +108,14 @@ Describe "RealIP Service" {
 
 Describe "RealIP Plugin Edge Cases and Error Handling" {
     Context "Edge Cases" {
-        It "Should handle malformed IP addresses gracefully" {
+        It "Should ignore a malformed IP address and use the connection address" {
             $headers = @{
                 "CF-Connecting-IP" = "not-an-ip-address"
             }
 
             $response = Invoke-WebRequest -Uri "$script:BaseUrl/realip" -Headers $headers -UseBasicParsing
             $response.StatusCode | Should -Be 200
-            $response.Content | Should -Match "X-Real-Ip.*not-an-ip-address"
+            $response.Content | Should -Match "X-Real-Ip: 172\.\d+\.\d+\.\d+"
         }
 
         It "Should handle empty header values" {
@@ -161,7 +161,7 @@ Describe "RealIP Plugin Edge Cases and Error Handling" {
     }
 
     Context "Security Tests" {
-        It "Should prevent header spoofing with forceOverwrite" {
+        It "Should prevent header spoofing " {
             $headers = @{
                 "X-Real-IP" = "malicious.spoofed.ip"
                 "CF-Connecting-IP" = "203.0.113.1"
@@ -173,14 +173,14 @@ Describe "RealIP Plugin Edge Cases and Error Handling" {
             $response.Content | Should -Not -Match "malicious\.spoofed\.ip"
         }
 
-        It "Should handle potential injection attempts" {
+        It "Should ignore a header value that is not an IP address" {
             $headers = @{
                 "CF-Connecting-IP" = "203.0.113.1<script>"
             }
 
             $response = Invoke-WebRequest -Uri "$script:BaseUrl/realip" -Headers $headers -UseBasicParsing
             $response.StatusCode | Should -Be 200
-            $response.Content | Should -Match "X-Real-Ip.*203\.0\.113\.1.*script"
+            $response.Content | Should -Match "X-Real-Ip: 172\.\d+\.\d+\.\d+"
         }
 
         It "Should handle extremely long header values" {
@@ -196,9 +196,9 @@ Describe "RealIP Plugin Edge Cases and Error Handling" {
     }
 }
 
-Describe "RealIP Depth Configuration Tests" {
-    Context "Depth Processing" {
-        It "Should extract and process IPs correctly with depth -1" {
+Describe "RealIP Header Processing" {
+    Context "Address formats and priority" {
+        It "Should extract the IP of a single-address header" {
             $headers = @{
                 "CF-Connecting-IP" = "203.0.113.1"
             }
@@ -235,24 +235,24 @@ Describe "RealIP Depth Configuration Tests" {
             $response.Content | Should -Match "X-Real-Ip.*2001:db8::1"
         }
 
-        It "Should handle bracket-enclosed IPv6 addresses" {
+        It "Should handle bracket-enclosed IPv6 addresses with a port" {
             $headers = @{
-                "CF-Connecting-IP" = "[2001:db8::1]"
+                "CF-Connecting-IP" = "[2001:db8::1]:8080"
             }
 
             $response = Invoke-WebRequest -Uri "$script:BaseUrl/realip" -Headers $headers -UseBasicParsing
             $response.StatusCode | Should -Be 200
-            $response.Content | Should -Match "X-Real-Ip.*(2001:db8::1|\[2001:db8::1\])"
+            $response.Content | Should -Match "X-Real-Ip: 2001:db8::1\s"
         }
     }
 }
 
-Describe "RealIP Multiple IPs and Depth" {
-    Context "Leftmost IP (/realip, depth -1)" {
-        It "Should pick the leftmost IP of X-Forwarded-For" {
-            $headers = @{ "X-Forwarded-For" = "203.0.113.1, 198.51.100.1, 192.0.2.1" }
+Describe "RealIP Multiple IPs" {
+    Context "Rightmost untrusted IP (/realip)" {
+        It "Should pick the rightmost IP that is not a proxy, not the forgeable leftmost one" {
+            $headers = @{ "X-Forwarded-For" = "203.0.113.1, 198.51.100.1, 10.0.0.1" }
             $response = Invoke-TestRequest -Uri "$script:BaseUrl/realip" -Headers $headers
-            Get-WhoamiHeader -Content $response.Content -Name "X-Real-Ip" | Should -Be "203.0.113.1"
+            Get-WhoamiHeader -Content $response.Content -Name "X-Real-Ip" | Should -Be "198.51.100.1"
         }
 
         It "Should use the first configured header when several are present" {
@@ -262,48 +262,52 @@ Describe "RealIP Multiple IPs and Depth" {
         }
     }
 
-    Context "Second IP from the right and custom headerName (/realip/depth, depth 1)" {
-        It "Should pick the second IP from the right" {
+    Context "Proxy chain and custom clientIPHeader (/realip/chain)" {
+        It "Should skip every trusted proxy" {
             $headers = @{ "X-Forwarded-For" = "203.0.113.1, 198.51.100.1, 192.0.2.1" }
-            $response = Invoke-TestRequest -Uri "$script:BaseUrl/realip/depth" -Headers $headers
+            $response = Invoke-TestRequest -Uri "$script:BaseUrl/realip/chain" -Headers $headers
             Get-WhoamiHeader -Content $response.Content -Name "X-Client-Ip" | Should -Be "198.51.100.1"
         }
 
-        It "Should fall back to the next header, rightmost IP, when depth is out of range" {
-            $headers = @{ "X-Forwarded-For" = "203.0.113.1"; "CF-Connecting-IP" = "198.51.100.1, 192.0.2.1" }
-            $response = Invoke-TestRequest -Uri "$script:BaseUrl/realip/depth" -Headers $headers
-            Get-WhoamiHeader -Content $response.Content -Name "X-Client-Ip" | Should -Be "192.0.2.1"
+        It "Should fall back to the next header when the first one has no valid IP" {
+            $headers = @{ "X-Forwarded-For" = "not-an-ip"; "CF-Connecting-IP" = "198.51.100.1" }
+            $response = Invoke-TestRequest -Uri "$script:BaseUrl/realip/chain" -Headers $headers
+            Get-WhoamiHeader -Content $response.Content -Name "X-Client-Ip" | Should -Be "198.51.100.1"
         }
 
         It "Should overwrite a spoofed target header" {
-            $headers = @{ "X-Client-IP" = "192.0.2.66"; "X-Forwarded-For" = "203.0.113.1, 198.51.100.1" }
-            $response = Invoke-TestRequest -Uri "$script:BaseUrl/realip/depth" -Headers $headers
+            $headers = @{ "X-Client-IP" = "192.0.2.66"; "X-Forwarded-For" = "203.0.113.1" }
+            $response = Invoke-TestRequest -Uri "$script:BaseUrl/realip/chain" -Headers $headers
             Get-WhoamiHeader -Content $response.Content -Name "X-Client-Ip" | Should -Be "203.0.113.1"
         }
 
-        It "Should empty a spoofed target header when no source header is present" {
+        It "Should overwrite a spoofed target header with the connection address when no source header is present" {
             $headers = @{ "X-Client-IP" = "192.0.2.66" }
-            $response = Invoke-TestRequest -Uri "$script:BaseUrl/realip/depth" -Headers $headers
-            Get-WhoamiHeader -Content $response.Content -Name "X-Client-Ip" | Should -BeExactly ""
+            $response = Invoke-TestRequest -Uri "$script:BaseUrl/realip/chain" -Headers $headers
+            Get-WhoamiHeader -Content $response.Content -Name "X-Client-Ip" | Should -Match "^172\.\d+\.\d+\.\d+$"
         }
     }
 }
 
-Describe "RealIP Trusted Proxies" {
-    It "Should use the proxy headers of a trusted source" {
+Describe "RealIP Sources" {
+    It "Should use the headers of a matching source and explain it" {
         $headers = @{ "X-Forwarded-For" = "203.0.113.1" }
-        $response = Invoke-TestRequest -Uri "$script:BaseUrl/realip/trusted" -Headers $headers
-        Get-WhoamiHeader -Content $response.Content -Name "X-Is-Trusted" | Should -Be "yes"
+        $response = Invoke-TestRequest -Uri "$script:BaseUrl/realip" -Headers $headers
         Get-WhoamiHeader -Content $response.Content -Name "X-Real-Ip" | Should -Be "203.0.113.1"
+        Get-WhoamiHeader -Content $response.Content -Name "X-Real-Ip-Diagnostics" | Should -Match "source=proxy, ip=X-Forwarded-For"
     }
 
-    It "Should ignore the proxy headers of an untrusted source and use its address" {
-        $headers = @{ "X-Forwarded-For" = "203.0.113.1"; "X-Is-Trusted" = "yes" }
-        $response = Invoke-TestRequest -Uri "$script:BaseUrl/realip/untrusted" -Headers $headers
-        Get-WhoamiHeader -Content $response.Content -Name "X-Is-Trusted" | Should -Be "no"
-        $realIp = Get-WhoamiHeader -Content $response.Content -Name "X-Real-Ip"
-        $realIp | Should -Not -Be "203.0.113.1"
-        { [System.Net.IPAddress]::Parse($realIp) } | Should -Not -Throw
+    It "Should ignore the headers of direct traffic and use the connection address" {
+        $headers = @{ "X-Forwarded-For" = "203.0.113.1"; "X-Real-IP-Diagnostics" = "source=spoofed" }
+        $response = Invoke-TestRequest -Uri "$script:BaseUrl/realip/direct" -Headers $headers
+        Get-WhoamiHeader -Content $response.Content -Name "X-Real-Ip-Diagnostics" | Should -Match "^source=direct, ip=connection"
+        Get-WhoamiHeader -Content $response.Content -Name "X-Real-Ip" | Should -Match "^172\.\d+\.\d+\.\d+$"
+        $response.Content | Should -Not -Match "203\.0\.113\.1"
+    }
+
+    It "Should reject direct traffic with allowDirect=false" {
+        $response = Invoke-SafeWebRequest -Uri "$script:BaseUrl/realip/reject" -Headers @{ "X-Forwarded-For" = "203.0.113.1" }
+        $response.StatusCode | Should -Be 470
     }
 }
 
