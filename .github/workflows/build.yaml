@@ -89,18 +89,12 @@ jobs:
         docker compose --env-file versions.conf logs traefik
         echo "=== Plain Whoami logs ==="
         docker compose --env-file versions.conf logs whoami-plain
-        echo "=== ModSecurity Whoami logs ==="
-        docker compose --env-file versions.conf logs whoami-modsecurity
         echo "=== Geoblock Whoami logs ==="
         docker compose --env-file versions.conf logs whoami-geoblock
         echo "=== CrowdSec Whoami logs ==="
         docker compose --env-file versions.conf logs whoami-crowdsec
-        echo "=== CrowdSec Fork Whoami logs ==="
-        docker compose --env-file versions.conf logs whoami-crowdsecfork
-        echo "=== WAF logs ==="
-        docker compose --env-file versions.conf logs waf
-        echo "=== CrowdSec logs ==="
-        docker compose --env-file versions.conf logs crowdsec
+        echo "=== SwapHeaders Whoami logs ==="
+        docker compose --env-file versions.conf logs whoami-swapheaders
     - name: Cleanup
       if: always()
       run: docker compose --env-file versions.conf down -v
@@ -138,18 +132,16 @@ jobs:
           set +a
           echo "TRAEFIK_REPO=${TRAEFIK_REPO}" >> $GITHUB_ENV
           echo "TRAEFIK_VERSION=${TRAEFIK_VERSION}" >> $GITHUB_ENV
-          echo "PLUGIN_MODSECURITY_REPO=${PLUGIN_MODSECURITY_REPO}" >> $GITHUB_ENV
-          echo "PLUGIN_MODSECURITY_VERSION=${PLUGIN_MODSECURITY_VERSION}" >> $GITHUB_ENV
           echo "PLUGIN_REALIP_REPO=${PLUGIN_REALIP_REPO}" >> $GITHUB_ENV
           echo "PLUGIN_REALIP_VERSION=${PLUGIN_REALIP_VERSION}" >> $GITHUB_ENV
           echo "PLUGIN_GEOBLOCK_REPO=${PLUGIN_GEOBLOCK_REPO}" >> $GITHUB_ENV
           echo "PLUGIN_GEOBLOCK_VERSION=${PLUGIN_GEOBLOCK_VERSION}" >> $GITHUB_ENV
           echo "PLUGIN_CROWDSEC_REPO=${PLUGIN_CROWDSEC_REPO}" >> $GITHUB_ENV
           echo "PLUGIN_CROWDSEC_VERSION=${PLUGIN_CROWDSEC_VERSION}" >> $GITHUB_ENV
-          echo "PLUGIN_CROWDSECFORK_REPO=${PLUGIN_CROWDSECFORK_REPO}" >> $GITHUB_ENV
-          echo "PLUGIN_CROWDSECFORK_VERSION=${PLUGIN_CROWDSECFORK_VERSION}" >> $GITHUB_ENV
           echo "PLUGIN_SABLIER_REPO=${PLUGIN_SABLIER_REPO}" >> $GITHUB_ENV
           echo "PLUGIN_SABLIER_VERSION=${PLUGIN_SABLIER_VERSION}" >> $GITHUB_ENV
+          echo "PLUGIN_SWAPHEADERS_REPO=${PLUGIN_SWAPHEADERS_REPO}" >> $GITHUB_ENV
+          echo "PLUGIN_SWAPHEADERS_VERSION=${PLUGIN_SWAPHEADERS_VERSION}" >> $GITHUB_ENV
       
       - name: Build and push Docker image
         id: push
@@ -163,18 +155,16 @@ jobs:
           build-args: |
             TRAEFIK_REPO=${{ env.TRAEFIK_REPO }}
             TRAEFIK_VERSION=${{ env.TRAEFIK_VERSION }}
-            PLUGIN_MODSECURITY_REPO=${{ env.PLUGIN_MODSECURITY_REPO }}
-            PLUGIN_MODSECURITY_VERSION=${{ env.PLUGIN_MODSECURITY_VERSION }}
             PLUGIN_REALIP_REPO=${{ env.PLUGIN_REALIP_REPO }}
             PLUGIN_REALIP_VERSION=${{ env.PLUGIN_REALIP_VERSION }}
             PLUGIN_GEOBLOCK_REPO=${{ env.PLUGIN_GEOBLOCK_REPO }}
             PLUGIN_GEOBLOCK_VERSION=${{ env.PLUGIN_GEOBLOCK_VERSION }}
             PLUGIN_CROWDSEC_REPO=${{ env.PLUGIN_CROWDSEC_REPO }}
             PLUGIN_CROWDSEC_VERSION=${{ env.PLUGIN_CROWDSEC_VERSION }}
-            PLUGIN_CROWDSECFORK_REPO=${{ env.PLUGIN_CROWDSECFORK_REPO }}
-            PLUGIN_CROWDSECFORK_VERSION=${{ env.PLUGIN_CROWDSECFORK_VERSION }}
             PLUGIN_SABLIER_REPO=${{ env.PLUGIN_SABLIER_REPO }}
             PLUGIN_SABLIER_VERSION=${{ env.PLUGIN_SABLIER_VERSION }}
+            PLUGIN_SWAPHEADERS_REPO=${{ env.PLUGIN_SWAPHEADERS_REPO }}
+            PLUGIN_SWAPHEADERS_VERSION=${{ env.PLUGIN_SWAPHEADERS_VERSION }}
 
       - name: Generate artifact attestation
         uses: actions/attest-build-provenance@v2
@@ -211,7 +201,7 @@ jobs:
           
           # Set version info for release title
           echo "traefik_version=${TRAEFIK_VERSION}" >> $GITHUB_OUTPUT
-          echo "plugin_count=6" >> $GITHUB_OUTPUT
+          echo "plugin_count=5" >> $GITHUB_OUTPUT
       
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2

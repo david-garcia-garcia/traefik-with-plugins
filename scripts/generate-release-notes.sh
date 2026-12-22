@@ -28,10 +28,6 @@ cat << EOF
 
 ### Embedded Plugins
 
-- **ModSecurity**
-  - Version: ${PLUGIN_MODSECURITY_VERSION}
-  - Repository: https://${PLUGIN_MODSECURITY_REPO}
-
 - **RealIP**
   - Version: ${PLUGIN_REALIP_VERSION}
   - Repository: https://${PLUGIN_REALIP_REPO}
@@ -44,13 +40,13 @@ cat << EOF
   - Version: ${PLUGIN_CROWDSEC_VERSION}
   - Repository: https://${PLUGIN_CROWDSEC_REPO}
 
-- **CrowdSec Fork**
-  - Version: ${PLUGIN_CROWDSECFORK_VERSION}
-  - Repository: https://${PLUGIN_CROWDSECFORK_REPO}
-
 - **Sablier**
   - Version: ${PLUGIN_SABLIER_VERSION}
   - Repository: https://${PLUGIN_SABLIER_REPO}
+
+- **SwapHeaders**
+  - Version: ${PLUGIN_SWAPHEADERS_VERSION}
+  - Repository: https://${PLUGIN_SWAPHEADERS_REPO}
 
 ---
 

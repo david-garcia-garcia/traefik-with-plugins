@@ -6,18 +6,16 @@
 # Repository paths are stored without https:// prefix
 ARG TRAEFIK_REPO
 ARG TRAEFIK_VERSION
-ARG PLUGIN_MODSECURITY_REPO
-ARG PLUGIN_MODSECURITY_VERSION
 ARG PLUGIN_REALIP_REPO
 ARG PLUGIN_REALIP_VERSION
 ARG PLUGIN_GEOBLOCK_REPO
 ARG PLUGIN_GEOBLOCK_VERSION
 ARG PLUGIN_CROWDSEC_REPO
 ARG PLUGIN_CROWDSEC_VERSION
-ARG PLUGIN_CROWDSECFORK_REPO
-ARG PLUGIN_CROWDSECFORK_VERSION
 ARG PLUGIN_SABLIER_REPO
 ARG PLUGIN_SABLIER_VERSION
+ARG PLUGIN_SWAPHEADERS_REPO
+ARG PLUGIN_SWAPHEADERS_VERSION
 
 # Stage 1: Build stage with Go and Git
 FROM golang:1.26-alpine3.24 AS builder
@@ -25,18 +23,16 @@ FROM golang:1.26-alpine3.24 AS builder
 # Re-declare ARGs after FROM to make them available in this stage
 ARG TRAEFIK_REPO
 ARG TRAEFIK_VERSION
-ARG PLUGIN_MODSECURITY_REPO
-ARG PLUGIN_MODSECURITY_VERSION
 ARG PLUGIN_REALIP_REPO
 ARG PLUGIN_REALIP_VERSION
 ARG PLUGIN_GEOBLOCK_REPO
 ARG PLUGIN_GEOBLOCK_VERSION
 ARG PLUGIN_CROWDSEC_REPO
 ARG PLUGIN_CROWDSEC_VERSION
-ARG PLUGIN_CROWDSECFORK_REPO
-ARG PLUGIN_CROWDSECFORK_VERSION
 ARG PLUGIN_SABLIER_REPO
 ARG PLUGIN_SABLIER_VERSION
+ARG PLUGIN_SWAPHEADERS_REPO
+ARG PLUGIN_SWAPHEADERS_VERSION
 
 # Install required tools (including Node.js and npm)
 RUN set -eux; \
@@ -72,12 +68,11 @@ RUN set -eux; \
 
 # Add plugin dependencies directly using their published versions
 RUN set -eux; \
-    go mod edit -require=${PLUGIN_MODSECURITY_REPO}@${PLUGIN_MODSECURITY_VERSION} && \
     go mod edit -require=${PLUGIN_SABLIER_REPO}@${PLUGIN_SABLIER_VERSION} && \
     go mod edit -require=${PLUGIN_CROWDSEC_REPO}@${PLUGIN_CROWDSEC_VERSION} && \
     go mod edit -require=${PLUGIN_GEOBLOCK_REPO}@${PLUGIN_GEOBLOCK_VERSION} && \
     go mod edit -require=${PLUGIN_REALIP_REPO}@${PLUGIN_REALIP_VERSION} && \
-    go get ${PLUGIN_CROWDSECFORK_REPO}@${PLUGIN_CROWDSECFORK_VERSION}
+    go mod edit -require=${PLUGIN_SWAPHEADERS_REPO}@${PLUGIN_SWAPHEADERS_VERSION}
 
 # Download dependencies
 RUN set -eux; \
@@ -101,20 +96,15 @@ RUN set -eux; \
 RUN set -eux; \
     # Extract organization names from repo URLs and create directories dynamically \
     GEOBLOCK_ORG=$(echo "${PLUGIN_GEOBLOCK_REPO}" | cut -d'/' -f2) && \
-    MODSECURITY_ORG=$(echo "${PLUGIN_MODSECURITY_REPO}" | cut -d'/' -f2) && \
     REALIP_ORG=$(echo "${PLUGIN_REALIP_REPO}" | cut -d'/' -f2) && \
     CROWDSEC_ORG=$(echo "${PLUGIN_CROWDSEC_REPO}" | cut -d'/' -f2) && \
-    CROWDSECFORK_ORG=$(echo "${PLUGIN_CROWDSECFORK_REPO}" | cut -d'/' -f2) && \
     SABLIER_ORG=$(echo "${PLUGIN_SABLIER_REPO}" | cut -d'/' -f2) && \
+    SWAPHEADERS_ORG=$(echo "${PLUGIN_SWAPHEADERS_REPO}" | cut -d'/' -f2) && \
     \
     # Clone all plugins to their proper organization directories \
     mkdir -p "/plugins-local/src/github.com/${GEOBLOCK_ORG}" && \
     cd "/plugins-local/src/github.com/${GEOBLOCK_ORG}" && \
     git clone "https://${PLUGIN_GEOBLOCK_REPO}.git" --branch "${PLUGIN_GEOBLOCK_VERSION}" --single-branch && \
-    \
-    mkdir -p "/plugins-local/src/github.com/${MODSECURITY_ORG}" && \
-    cd "/plugins-local/src/github.com/${MODSECURITY_ORG}" && \
-    git clone "https://${PLUGIN_MODSECURITY_REPO}.git" --branch "${PLUGIN_MODSECURITY_VERSION}" --single-branch && \
     \
     mkdir -p "/plugins-local/src/github.com/${REALIP_ORG}" && \
     cd "/plugins-local/src/github.com/${REALIP_ORG}" && \
@@ -124,25 +114,15 @@ RUN set -eux; \
     cd "/plugins-local/src/github.com/${CROWDSEC_ORG}" && \
     git clone "https://${PLUGIN_CROWDSEC_REPO}.git" --branch "${PLUGIN_CROWDSEC_VERSION}" --single-branch && \
     \
-    mkdir -p "/plugins-local/src/github.com/${CROWDSECFORK_ORG}" && \
-    cd "/plugins-local/src/github.com/${CROWDSECFORK_ORG}" && \
-    git clone "https://${PLUGIN_CROWDSECFORK_REPO}.git" --branch "${PLUGIN_CROWDSECFORK_VERSION}" --single-branch && \
-    \
     mkdir -p "/plugins-local/src/github.com/${SABLIER_ORG}" && \
     cd "/plugins-local/src/github.com/${SABLIER_ORG}" && \
-    git clone "https://${PLUGIN_SABLIER_REPO}.git" --branch "${PLUGIN_SABLIER_VERSION}" --single-branch
+    git clone "https://${PLUGIN_SABLIER_REPO}.git" --branch "${PLUGIN_SABLIER_VERSION}" --single-branch && \
+    \
+    mkdir -p "/plugins-local/src/github.com/${SWAPHEADERS_ORG}" && \
+    cd "/plugins-local/src/github.com/${SWAPHEADERS_ORG}" && \
+    git clone "https://${PLUGIN_SWAPHEADERS_REPO}.git" --branch "${PLUGIN_SWAPHEADERS_VERSION}" --single-branch
 
-# Yaegi loads crowdsecfork from vendor/; native compile uses the published module.
-# The plugin vendors a patched traefik-middleware-utilities (Peek/State) that is
-# not in the tagged utilities release, so point the Traefik build at that tree.
 WORKDIR /build/traefik
-RUN set -eux; \
-    UTIL_VENDOR="/plugins-local/src/${PLUGIN_CROWDSECFORK_REPO}/vendor/github.com/david-garcia-garcia/traefik-middleware-utilities" && \
-    if [ ! -f "${UTIL_VENDOR}/go.mod" ]; then \
-      printf 'module github.com/david-garcia-garcia/traefik-middleware-utilities\n\ngo 1.21\n' > "${UTIL_VENDOR}/go.mod"; \
-    fi && \
-    go mod edit -replace=github.com/david-garcia-garcia/traefik-middleware-utilities="${UTIL_VENDOR}" && \
-    go mod tidy
 
 # Build Traefik binary with embedded plugins (WebUI gets embedded via go:embed).
 # Upstream injects the release version the same way (see Makefile / goreleaser ldflags).

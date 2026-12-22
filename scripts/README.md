@@ -10,11 +10,10 @@ Pester discovers `*.Tests.ps1` in this directory. Shared helpers live in `TestHe
 |---|---|
 | `traefik.Tests.ps1` | API, dashboard, 404, container health |
 | `plain.Tests.ps1` | `/plain` (no middleware) |
-| `modsecurity.Tests.ps1` | `/modsecurity` |
 | `geoblock.Tests.ps1` | `/geoblock` |
-| `crowdsec.Tests.ps1` | `/crowdsec` (upstream) |
-| `crowdsecfork.Tests.ps1` | `/crowdsecfork` (compiled) |
+| `crowdsec.Tests.ps1` | `/crowdsec` |
 | `realip.Tests.ps1` | `/realip` |
+| `swapheaders.Tests.ps1` | `/swapheaders` |
 
 `./Test-Integration.ps1` runs the whole directory. To run one domain:
 
@@ -50,15 +49,13 @@ docker compose --env-file versions.conf -f compose.yaml -f compose.bench.yaml up
 ./Test-Benchmark.ps1
 ```
 
-`../Test-Benchmark.ps1` applies that overlay itself. It measures four stacks, each with compiled (embedded) middlewares and Yaegi (`traefik.bench.yml` `experimental.localPlugins`) middlewares:
+`../Test-Benchmark.ps1` applies that overlay itself. It measures three stacks, each with compiled (embedded) middlewares and Yaegi (`traefik.bench.yml` `experimental.localPlugins`) middlewares:
 
 | Stack | Compiled | Yaegi |
 |---|---|---|
 | none | `/plain` | `/plain` (same) |
 | geo | `/bench/geo` | `/bench/geo-yaegi` |
 | geo+crowdsec | `/bench/geo-crowdsec` | `/bench/geo-crowdsec-yaegi` |
-| geo+crowdsec+modsec (apache) | `/bench/geo-crowdsec-modsec` | `/bench/geo-crowdsec-modsec-yaegi` |
-| geo+crowdsec+modsec (nginx) | `/bench/geo-crowdsec-modsec-nginx` | `/bench/geo-crowdsec-modsec-nginx-yaegi` |
 
 CrowdSec stream cursors do not collide (distinct LAPI keys):
 
