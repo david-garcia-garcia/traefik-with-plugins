@@ -95,6 +95,8 @@ jobs:
         docker compose --env-file versions.conf logs whoami-crowdsec
         echo "=== SwapHeaders Whoami logs ==="
         docker compose --env-file versions.conf logs whoami-swapheaders
+        echo "=== Sablier logs ==="
+        docker compose --env-file versions.conf logs sablier
     - name: Cleanup
       if: always()
       run: docker compose --env-file versions.conf down -v

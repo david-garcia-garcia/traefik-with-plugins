@@ -16,7 +16,7 @@ import (
 	geoblock "github.com/david-garcia-garcia/traefik-geoblock"
 	realip "github.com/david-garcia-garcia/traefik-realip"
 	swapheaders "github.com/david-garcia-garcia/traefik-swapheaders"
-	sablier "github.com/sablierapp/sablier/plugins/traefik"
+	sablier "github.com/sablierapp/sablier-traefik-plugin"
 )
 
 // embeddedPluginDescriptor describes an embedded plugin with a generic approach
