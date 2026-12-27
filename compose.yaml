@@ -178,6 +178,41 @@ services:
       - "traefik.http.middlewares.swapheaders-source.headers.customresponseheaders.X-App-Metrics=request-count:123"
       - "traefik.http.middlewares.swapheaders-source.headers.customresponseheaders.X-Other-Header=should-stay"
 
+  # Service 7: Whoami with Sablier middleware.
+  # Traefik drops the routers of stopped containers, so the routers live here and
+  # Sablier starts and stops whoami-sablier-target.
+  whoami-sablier:
+    image: traefik/whoami
+    container_name: "whoami-sablier"
+    restart: unless-stopped
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.services.sablier-service.loadbalancer.server.port=80"
+      # /sablier/blocking: holds the request until the target is running
+      - "traefik.http.routers.sablier-blocking-router.rule=Path(`/sablier/blocking`)"
+      - "traefik.http.routers.sablier-blocking-router.entrypoints=web"
+      - "traefik.http.routers.sablier-blocking-router.middlewares=sablier-blocking@docker"
+      - "traefik.http.middlewares.sablier-blocking.plugin.sablier.sablierUrl=http://sablier:10000"
+      - "traefik.http.middlewares.sablier-blocking.plugin.sablier.group=traefik-with-plugins"
+      - "traefik.http.middlewares.sablier-blocking.plugin.sablier.sessionDuration=5m"
+      - "traefik.http.middlewares.sablier-blocking.plugin.sablier.ignoreUserAgent=ignored-agent"
+      - "traefik.http.middlewares.sablier-blocking.plugin.sablier.blocking.timeout=10s"
+
+  whoami-sablier-target:
+    image: traefik/whoami
+    container_name: "whoami-sablier-target"
+    restart: "no"
+    labels:
+      - "sablier.enable=true"
+      - "sablier.group=traefik-with-plugins"
+
+  sablier:
+    image: sablierapp/sablier:1.22.2
+    restart: unless-stopped
+    command: ["start", "--provider.name=docker"]
+    volumes:
+      - "/var/run/docker.sock:/var/run/docker.sock"
+
 volumes:
   logs:
   geoblock-data:

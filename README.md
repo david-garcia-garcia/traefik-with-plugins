@@ -74,7 +74,7 @@ Or use pre-built images from Docker Hub:
 | **RealIP** | `realip` | [david-garcia-garcia/traefik-realip](https://github.com/david-garcia-garcia/traefik-realip) |
 | **Geoblock** | `geoblock` | [david-garcia-garcia/traefik-geoblock](https://github.com/david-garcia-garcia/traefik-geoblock) |
 | **CrowdSec** | `crowdsec` | [david-garcia-garcia/crowdsec-bouncer-traefik-plugin](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin) |
-| **Sablier** | `sablier` | [sablierapp/sablier](https://github.com/sablierapp/sablier) |
+| **Sablier** | `sablier` | [sablierapp/sablier-traefik-plugin](https://github.com/sablierapp/sablier-traefik-plugin) |
 | **SwapHeaders** | `swapheaders` | [david-garcia-garcia/traefik-swapheaders](https://github.com/david-garcia-garcia/traefik-swapheaders) |
 
 See the [releases](https://github.com/david-garcia-garcia/traefik-with-plugins/releases) section for details on what versions of the plugins and traefik are used.
@@ -86,6 +86,10 @@ See the [releases](https://github.com/david-garcia-garcia/traefik-with-plugins/r
 - `crowdsec` is now [david-garcia-garcia/crowdsec-bouncer-traefik-plugin](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin). The upstream maxlerebourg plugin is no longer included, and its option names differ (for example, `crowdsecLapiKey` becomes `lapiKey`).
 - `crowdsecfork` no longer exists. Rename it to `crowdsec`, or set `TRAEFIK_EMBEDDED_CROWDSEC_KEY=crowdsecfork` to keep your labels unchanged.
 - `modsecurity` no longer exists. The CrowdSec plugin can query a ModSecurity CRS sidecar itself (`modsecEnabled`, `modsecUrl`), see [its documentation](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/master/docs/modsecurity.md).
+
+### Migrating Sablier configurations
+
+The Sablier plugin now comes from its own repository, [sablierapp/sablier-traefik-plugin](https://github.com/sablierapp/sablier-traefik-plugin). The key is still `sablier`, but a middleware that sets both `names` and `group` is now rejected: keep only one of them.
 
 ### Basic Usage
 
