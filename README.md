@@ -91,6 +91,19 @@ See the [releases](https://github.com/david-garcia-garcia/traefik-with-plugins/r
 
 The Sablier plugin now comes from its own repository, [sablierapp/sablier-traefik-plugin](https://github.com/sablierapp/sablier-traefik-plugin). The key is still `sablier`, but a middleware that sets both `names` and `group` is now rejected: keep only one of them.
 
+### Migrating SwapHeaders configurations
+
+SwapHeaders v1.0.0 replaces its options with ordered `onRequest` and `onResponse` rules. A middleware that still has an old option does not load, and its routers answer 404.
+
+- `responseHeaderToRequestRegex` becomes two rules, shown in [Basic Usage](#basic-usage): a `delete` in `onRequest`, so clients cannot forge the logged values, and a `move` in `onResponse`.
+- `debugRequestHeader` and `debugRequestHeaderValue` no longer exist. The values are in the access log.
+
+See the [configuration reference](https://github.com/david-garcia-garcia/traefik-swapheaders/blob/v1.0.0/docs/configuration.md).
+
+### Migrating CrowdSec rules
+
+Since CrowdSec v1.10.0, `bouncerActionRules` and `rateLimitBuckets` match a missing header or cookie as an empty value, so `.*` also matches requests without it: use `""` for "is present". A pattern that starts with a literal `!` must be written `[!]`.
+
 ### Basic Usage
 
 Embedded plugins are used just like regular plugins in your Docker labels or static configuration:
@@ -105,7 +118,14 @@ labels:
   - "traefik.http.middlewares.my-realip.plugin.realip.sources[0].name=cdn"
   - "traefik.http.middlewares.my-realip.plugin.realip.sources[0].trustedIPs=198.51.100.0/24"
   - "traefik.http.middlewares.my-realip.plugin.realip.sources[0].headers=CF-Connecting-IP"
-  - "traefik.http.middlewares.my-swapheaders.plugin.swapheaders.responseHeaderToRequestRegex=^x-app-"
+  # Log the X-App-* response headers, and hide them from the client
+  - "traefik.http.middlewares.my-swapheaders.plugin.swapheaders.onRequest[0].action=delete"
+  - "traefik.http.middlewares.my-swapheaders.plugin.swapheaders.onRequest[0].target=request"
+  - "traefik.http.middlewares.my-swapheaders.plugin.swapheaders.onRequest[0].headerRegex=^x-app-"
+  - "traefik.http.middlewares.my-swapheaders.plugin.swapheaders.onResponse[0].action=move"
+  - "traefik.http.middlewares.my-swapheaders.plugin.swapheaders.onResponse[0].from=response"
+  - "traefik.http.middlewares.my-swapheaders.plugin.swapheaders.onResponse[0].to=request"
+  - "traefik.http.middlewares.my-swapheaders.plugin.swapheaders.onResponse[0].headerRegex=^x-app-"
 ```
 
 ### Custom Plugin Keys (Environment Variable Remapping)
