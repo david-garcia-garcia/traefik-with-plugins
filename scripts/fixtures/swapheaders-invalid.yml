@@ -1,0 +1,47 @@
+# Loaded by scripts/swapheaders.Tests.ps1 in a separate Traefik container.
+http:
+  middlewares:
+    valid:
+      plugin:
+        swapheaders:
+          onRequest:
+            - action: set
+              target: request
+              header: X-Set
+              value: new
+    # Options of v1.0.0-beta.1
+    old-options:
+      plugin:
+        swapheaders:
+          responseHeaderToRequestRegex: "^x-app-"
+    unknown-field:
+      plugin:
+        swapheaders:
+          onRequest:
+            - action: delete
+              tarjet: request
+              header: X-Set
+    response-in-request:
+      plugin:
+        swapheaders:
+          onRequest:
+            - action: delete
+              target: response
+              header: X-Set
+  routers:
+    valid:
+      rule: Path(`/valid`)
+      middlewares: [valid]
+      service: ping@internal
+    old-options:
+      rule: Path(`/old-options`)
+      middlewares: [old-options]
+      service: ping@internal
+    unknown-field:
+      rule: Path(`/unknown-field`)
+      middlewares: [unknown-field]
+      service: ping@internal
+    response-in-request:
+      rule: Path(`/response-in-request`)
+      middlewares: [response-in-request]
+      service: ping@internal
